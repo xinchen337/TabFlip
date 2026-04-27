@@ -1,0 +1,577 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TabFlip Options</title>
+    <style>
+      @font-face {
+        font-family: Geist;
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+        src: url("../assets/fonts/Geist-Regular.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: Geist;
+        font-style: normal;
+        font-weight: 500;
+        font-display: swap;
+        src: url("../assets/fonts/Geist-Medium.woff2") format("woff2");
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        background: #f9f9f9;
+        font-family: Geist, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      }
+      .page {
+        width: 600px;
+        height: 1024px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 20px;
+        font-family: inherit;
+        color: #000;
+        will-change: transform, opacity;
+      }
+      html:not([data-mounted="true"]) .page {
+        opacity: 0;
+        transform: translateY(10px) scale(0.99);
+      }
+      html[data-mounted="true"] .page {
+        animation: pageIn 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      html:not([data-mounted="true"]) .topbar,
+      html:not([data-mounted="true"]) .section {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      html[data-mounted="true"] .topbar {
+        animation: itemIn 520ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both;
+      }
+      html[data-mounted="true"] .section {
+        animation: itemIn 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      html[data-mounted="true"] .section:nth-of-type(1) {
+        animation-delay: 90ms;
+      }
+      html[data-mounted="true"] .section:nth-of-type(2) {
+        animation-delay: 140ms;
+      }
+      html[data-mounted="true"] .section:nth-of-type(3) {
+        animation-delay: 190ms;
+      }
+      @keyframes pageIn {
+        from {
+          opacity: 0;
+          transform: translateY(10px) scale(0.99);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+      @keyframes itemIn {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html:not([data-mounted="true"]) .page,
+        html:not([data-mounted="true"]) .topbar,
+        html:not([data-mounted="true"]) .section {
+          opacity: 1;
+          transform: none;
+        }
+        html[data-mounted="true"] .page,
+        html[data-mounted="true"] .topbar,
+        html[data-mounted="true"] .section {
+          animation: none;
+        }
+      }
+      .topbar {
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 24px 0;
+        border-bottom: 1px solid rgba(23, 23, 23, 0.1);
+        box-shadow: 0px 1px 0px rgba(255, 255, 255, 1);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .logo {
+        width: 50px;
+        height: 50px;
+        object-fit: cover;
+        display: block;
+      }
+      .brandName {
+        font-family: inherit;
+        font-size: 20px;
+        line-height: 20px;
+        font-weight: 400;
+        color: #000;
+      }
+      .versionPill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2px 10px;
+        border-radius: 24px;
+        background: linear-gradient(180deg, rgba(243, 245, 247, 1) 0%, rgba(255, 255, 255, 1) 100%);
+        box-shadow: 0px 1px 3px 0px rgba(9, 9, 23, 0.06), 0px 0px 0px 1px rgba(23, 23, 23, 0.04),
+          inset 0px 0px 0px 1px rgba(255, 255, 255, 1);
+        font-family: inherit;
+        font-size: 12px;
+        line-height: 20px;
+        font-weight: 400;
+        color: #6d717c;
+      }
+      .content {
+        width: 100%;
+        flex: 1 1 auto;
+        padding: 20px;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 32px;
+      }
+      .section {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 16px;
+      }
+      .sectionHeader {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .sectionTitle {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .sectionTitle img {
+        width: 20px;
+        height: 20px;
+        display: block;
+      }
+      .sectionTitle span {
+        font-size: 16px;
+        line-height: 22px;
+        font-weight: 500;
+        color: #000;
+      }
+      .shortcutAction {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        border: 0;
+        padding: 0;
+        background: transparent;
+        cursor: pointer;
+        font-size: 14px;
+        line-height: 22px;
+        font-weight: 500;
+        color: #488aec;
+        font-family: inherit;
+        transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), opacity 160ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .shortcutAction:hover {
+        transform: translateY(-1px);
+      }
+      .shortcutAction:active {
+        transform: translateY(0px);
+        opacity: 0.85;
+      }
+      .shortcutAction img {
+        width: 16px;
+        height: 16px;
+        display: block;
+      }
+      .shortcutAction:focus-visible {
+        outline: 2px solid rgba(72, 138, 236, 0.35);
+        outline-offset: 2px;
+        border-radius: 6px;
+      }
+      .hotkeyList {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+      }
+      .hotkeyItem {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: #f5f5f5;
+        border: 1px solid #ebebeb;
+        box-sizing: border-box;
+        transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .hotkeyItem:hover {
+        transform: translateY(-1px);
+      }
+      .hotkeyItem .label {
+        font-size: 14px;
+        line-height: 22px;
+        font-weight: 400;
+        color: #6d717c;
+      }
+      .hotkeyItem .key {
+        font-size: 14px;
+        line-height: 22px;
+        font-weight: 500;
+        color: #6d717c;
+      }
+      .segmented {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        padding: 4px;
+        border-radius: 10px;
+        background: #f5f5f5;
+        border: 1px solid #ebebeb;
+        box-sizing: border-box;
+      }
+      .segBtn {
+        flex: 1 1 0;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 10px;
+        border: 0;
+        background: transparent;
+        border-radius: 6px;
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 14px;
+        line-height: 22px;
+        font-weight: 400;
+        color: #6d717c;
+        transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1),
+          color 160ms cubic-bezier(0.16, 1, 0.3, 1), transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .segBtn:hover {
+        transform: translateY(-1px);
+      }
+      .segBtn:active {
+        transform: translateY(0px);
+      }
+      .segBtn[aria-selected="true"] {
+        background: #ffffff;
+        box-shadow: 0px 0.5px 1px 0px rgba(9, 9, 23, 0.13);
+        font-weight: 500;
+        color: #000000;
+      }
+      .segBtn:focus-visible {
+        outline: 2px solid rgba(0, 0, 0, 0.18);
+        outline-offset: 2px;
+      }
+      .layoutRow {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .layoutOpt {
+        width: 274px;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+      }
+      .layoutBtn {
+        width: 100%;
+        height: 194.84px;
+        border-radius: 10px;
+        border: 1px solid transparent;
+        padding: 0;
+        background: transparent;
+        cursor: pointer;
+        position: relative;
+        overflow: hidden;
+        transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .layoutBtn:hover {
+        transform: translateY(-2px);
+      }
+      .layoutBtn:active {
+        transform: translateY(-1px) scale(0.99);
+      }
+      .layoutBtn:focus-visible {
+        outline: 2px solid rgba(0, 0, 0, 0.18);
+        outline-offset: 2px;
+      }
+      .layoutImg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1);
+        pointer-events: none;
+      }
+      .layoutImg img {
+        display: none;
+      }
+      html[data-theme="light"] .layoutImg img.light {
+        display: block;
+      }
+      html[data-theme="dark"] .layoutImg img.dark {
+        display: block;
+      }
+      .layoutImg img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        object-position: center;
+      }
+      .layoutBtn[aria-selected="true"] .layoutImg.selected,
+      .layoutBtn[aria-selected="false"] .layoutImg.unselected {
+        opacity: 1;
+      }
+      .layoutLabel {
+        font-size: 14px;
+        line-height: 22px;
+        font-weight: 400;
+        color: #171717;
+        text-align: center;
+        transition: color 160ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .layoutBtn[aria-selected="false"] + .layoutLabel {
+        color: #6d717c;
+      }
+      .checkmark {
+        position: absolute;
+        width: 24px;
+        height: 24px;
+        left: 246px;
+        top: 4px;
+        opacity: 0;
+        transform: scale(0.92);
+        transition: opacity 160ms cubic-bezier(0.16, 1, 0.3, 1), transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .checkmark img {
+        display: none;
+      }
+      html[data-theme="light"] .checkmark img.light {
+        display: block;
+      }
+      html[data-theme="dark"] .checkmark img.dark {
+        display: block;
+      }
+      .checkmark img {
+        width: 100%;
+        height: 100%;
+      }
+      .layoutBtn[aria-selected="true"] .checkmark {
+        opacity: 1;
+        transform: scale(1);
+      }
+      .footer {
+        display: flex;
+        justify-content: center;
+        gap: 20px;
+        padding: 0 0 40px;
+        font-size: 12px;
+        line-height: 22px;
+        font-weight: 300;
+        color: #6d717c;
+      }
+      .footer a {
+        color: #6d717c;
+        font-weight: 300;
+        text-decoration: underline;
+      }
+
+      html[data-theme="dark"] body {
+        background: #171717;
+      }
+      html[data-theme="dark"] .page {
+        color: #ffffff;
+      }
+      html[data-theme="dark"] .topbar {
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        box-shadow: 0px 1px 0px rgba(0, 0, 0, 1);
+      }
+      html[data-theme="dark"] .brandName {
+        color: #ffffff;
+      }
+      html[data-theme="dark"] .versionPill {
+        background: linear-gradient(180deg, rgba(0, 0, 0, 1) 0%, rgba(23, 23, 23, 1) 100%);
+        box-shadow: 0px 1px 3px 0px rgba(0, 0, 0, 1), 0px 0px 0px 1px rgba(255, 255, 255, 0.04),
+          inset 0px 0px 0px 1px rgba(0, 0, 0, 1);
+        color: #8e8e8e;
+      }
+      html[data-theme="dark"] .sectionTitle span {
+        color: #ffffff;
+      }
+      html[data-theme="dark"] .hotkeyItem {
+        background: #212121;
+        border: 1px solid #292929;
+      }
+      html[data-theme="dark"] .hotkeyItem .label,
+      html[data-theme="dark"] .hotkeyItem .key {
+        color: #8e8e8e;
+      }
+      html[data-theme="dark"] .segmented {
+        background: #212121;
+        border: 1px solid #292929;
+      }
+      html[data-theme="dark"] .segBtn {
+        color: #8e8e8e;
+      }
+      html[data-theme="dark"] .segBtn[aria-selected="true"] {
+        background: #4a4a4a;
+        box-shadow: 0px 0.5px 1px 0px rgba(9, 9, 23, 0.13);
+        color: #ffffff;
+      }
+      html[data-theme="dark"] .segBtn:focus-visible {
+        outline: 2px solid rgba(255, 255, 255, 0.22);
+      }
+      html[data-theme="dark"] .layoutLabel {
+        color: #ffffff;
+      }
+      html[data-theme="dark"] .layoutBtn[aria-selected="false"] + .layoutLabel {
+        color: #8e8e8e;
+      }
+      html[data-theme="dark"] .footer {
+        color: #6d717c;
+      }
+      html[data-theme="dark"] .footer a {
+        color: #6d717c;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header class="topbar">
+        <div class="brand">
+          <img class="logo" alt="" src="../assets/options/logo.png" />
+          <div class="brandName">TabFlip</div>
+        </div>
+        <div class="versionPill" id="version">Version: …</div>
+      </header>
+
+      <main class="content">
+        <section class="section">
+          <div class="sectionHeader">
+            <div class="sectionTitle">
+              <img alt="" src="../assets/options/icon-command.svg" />
+              <span>Hotkeys</span>
+            </div>
+            <button class="shortcutAction" id="openShortcuts" type="button">
+              <span>Modify shortcut key</span>
+              <img alt="" src="../assets/options/icon-share-04.svg" />
+            </button>
+          </div>
+          <div class="hotkeyList">
+            <div class="hotkeyItem">
+              <div class="label">Start-Stop Extension</div>
+              <div class="key" id="shortcutKey">…</div>
+            </div>
+            <div class="hotkeyItem">
+              <div class="label">Toggle Focus</div>
+              <div class="key">Tab</div>
+            </div>
+            <div class="hotkeyItem">
+              <div class="label">Select Focus</div>
+              <div class="key">enter</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="sectionHeader">
+            <div class="sectionTitle">
+              <img alt="" src="../assets/options/icon-colors.svg" />
+              <span>Appearance</span>
+            </div>
+          </div>
+          <div class="segmented" role="tablist" aria-label="Appearance">
+            <button class="segBtn" type="button" data-appearance="system" aria-selected="true">System</button>
+            <button class="segBtn" type="button" data-appearance="light" aria-selected="false">Light</button>
+            <button class="segBtn" type="button" data-appearance="dark" aria-selected="false">Dark</button>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="sectionHeader">
+            <div class="sectionTitle">
+              <img alt="" src="../assets/options/icon-grid-view.svg" />
+              <span>Layout</span>
+            </div>
+          </div>
+          <div class="layoutRow" role="tablist" aria-label="Layout">
+            <div class="layoutOpt">
+              <button class="layoutBtn" type="button" data-layout="horizontal" aria-selected="true">
+                <div class="layoutImg selected">
+                  <img class="light" alt="" src="../assets/options/layout-horizontal-selected.png" />
+                  <img class="dark" alt="" src="../assets/options/layout-horizontal-selected-dark.png" />
+                </div>
+                <div class="layoutImg unselected">
+                  <img class="light" alt="" src="../assets/options/layout-horizontal.png" />
+                  <img class="dark" alt="" src="../assets/options/layout-horizontal-dark.png" />
+                </div>
+                <div class="checkmark">
+                  <img class="light" alt="" src="../assets/options/icon-checkmark-square.svg" />
+                  <img class="dark" alt="" src="../assets/options/icon-checkmark-square-dark.svg" />
+                </div>
+              </button>
+              <div class="layoutLabel">Horizontal</div>
+            </div>
+
+            <div class="layoutOpt">
+              <button class="layoutBtn" type="button" data-layout="vertical" aria-selected="false">
+                <div class="layoutImg selected">
+                  <img class="light" alt="" src="../assets/options/layout-vertical-selected.png" />
+                  <img class="dark" alt="" src="../assets/options/layout-vertical-selected-dark.png" />
+                </div>
+                <div class="layoutImg unselected">
+                  <img class="light" alt="" src="../assets/options/layout-vertical.png" />
+                  <img class="dark" alt="" src="../assets/options/layout-vertical-dark.png" />
+                </div>
+                <div class="checkmark">
+                  <img class="light" alt="" src="../assets/options/icon-checkmark-square-vertical.svg" />
+                  <img class="dark" alt="" src="../assets/options/icon-checkmark-square-vertical-dark.svg" />
+                </div>
+              </button>
+              <div class="layoutLabel">Vertical</div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <div>
+          <span>by</span>
+          <a href="https://x.com/Magic_grass99" target="_blank" rel="noreferrer" tabindex="-1">magicgrass</a>
+        </div>
+        <a href="https://x.com/Magic_grass99" target="_blank" rel="noreferrer" tabindex="-1">Twitter</a>
+        <a href="https://xhslink.com/m/7Au1TauJb9f" target="_blank" rel="noreferrer" tabindex="-1">Red Book</a>
+      </footer>
+    </div>
+
+    <script src="./options.js"></script>
+  </body>
+</html>

@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "TabFlip",
+  "version": "0.1.0",
+  "description": "Arc-style MRU tab switcher.",
+  "icons": {
+    "16": "assets/icons/icon-16.png",
+    "32": "assets/icons/icon-32.png",
+    "48": "assets/icons/icon-48.png",
+    "128": "assets/icons/icon-512.png"
+  },
+  "action": {
+    "default_icon": {
+      "16": "assets/icons/icon-16.png",
+      "32": "assets/icons/icon-32.png",
+      "48": "assets/icons/icon-48.png",
+      "128": "assets/icons/icon-512.png"
+    }
+  },
+  "permissions": ["tabs", "storage", "activeTab", "scripting"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "background": {
+    "service_worker": "background/background.js",
+    "type": "module"
+  },
+  "commands": {
+    "toggle_switcher": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+K",
+        "mac": "Command+Shift+K"
+      },
+      "description": "Open TabFlip"
+    }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["assets/default-favicon.svg", "assets/default-favicon-dark.svg"],
+      "matches": ["<all_urls>"]
+    }
+  ],
+  "options_page": "options/options.html"
+}

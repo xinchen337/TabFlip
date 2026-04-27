@@ -1,0 +1,8 @@
+{
+  "name": "arc-tab-switcher-extension",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "fuse.js": "^7.0.0"
+  }
+}
