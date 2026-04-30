@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "TabFlip",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Arc-style MRU tab switcher.",
   "icons": {
     "16": "assets/icons/icon-16.png",
