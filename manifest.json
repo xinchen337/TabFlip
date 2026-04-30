@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "TabFlip",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Arc-style MRU tab switcher.",
   "icons": {
     "16": "assets/icons/icon-16.png",
@@ -26,8 +26,8 @@
   "commands": {
     "toggle_switcher": {
       "suggested_key": {
-        "default": "Ctrl+Shift+K",
-        "mac": "Command+Shift+K"
+        "default": "Alt+A",
+        "mac": "Ctrl+A"
       },
       "description": "Open TabFlip"
     }
