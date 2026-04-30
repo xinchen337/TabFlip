@@ -27,7 +27,7 @@
     "toggle_switcher": {
       "suggested_key": {
         "default": "Alt+A",
-        "mac": "Ctrl+A"
+        "mac": "MacCtrl+A"
       },
       "description": "Open TabFlip"
     }
