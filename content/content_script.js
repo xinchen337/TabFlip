@@ -250,6 +250,41 @@ function clamp(n, min, max) {
   return Math.max(min, Math.min(max, n));
 }
 
+function parseShortcutModifierKeys(shortcut) {
+  if (!shortcut || typeof shortcut !== "string") return [];
+  const modifierByToken = {
+    alt: "Alt",
+    option: "Alt",
+    command: "Meta",
+    cmd: "Meta",
+    control: "Control",
+    ctrl: "Control",
+    macctrl: "Control",
+    meta: "Meta",
+    shift: "Shift"
+  };
+  const tokens = shortcut
+    .split("+")
+    .map((token) => token.trim().toLowerCase())
+    .filter(Boolean);
+  const keys = [];
+  for (const token of tokens) {
+    const key = modifierByToken[token];
+    if (key && !keys.includes(key)) keys.push(key);
+  }
+  const holdKeys = keys.filter((key) => key !== "Shift");
+  return holdKeys.length ? holdKeys : keys;
+}
+
+function getDefaultReleaseCommitModifierKeys() {
+  const platform = typeof navigator === "object" ? navigator.platform || "" : "";
+  return /Mac/i.test(platform) ? ["Control"] : ["Alt"];
+}
+
+function isModifierKey(key) {
+  return key === "Alt" || key === "Control" || key === "Meta" || key === "Shift";
+}
+
 async function waitForMountNode() {
   if (document.documentElement) return document.documentElement;
   if (document.body) return document.body;
@@ -279,6 +314,7 @@ class TabSwitcherUI {
     this.isOpening = false;
     this.openedAtMs = 0;
     this.boundOnKeyDown = this.onKeyDown.bind(this);
+    this.boundOnKeyUp = this.onKeyUp.bind(this);
     this.boundOnMessage = this.onMessage.bind(this);
     this.isClosing = false;
     this.focusVisible = false;
@@ -286,16 +322,31 @@ class TabSwitcherUI {
     this.hasOpenedAnimation = false;
     this.layoutMode = "horizontal";
     this.appearanceMode = "system";
+    this.releaseCommitModifierKeys = [];
+    this.pendingCycleCount = 0;
+    this.pendingReleaseCommit = false;
+    this.lastModifierKeyUpAtByKey = new Map();
+    this.recentReleaseWindowMs = 700;
+
+    window.addEventListener("keyup", this.boundOnKeyUp, true);
   }
 
   isOpen() {
     return Boolean(this.root);
   }
 
-  async openOrCycleNext() {
+  async openOrCycleNext({ shortcut } = {}) {
     if (this.isOpening) return;
+    this.configureReleaseCommit(shortcut);
+    if (this.wasCommitModifierRecentlyReleased()) {
+      this.pendingReleaseCommit = true;
+    }
     if (this.isOpen()) {
-      this.destroy();
+      if (!this.items.length) {
+        this.pendingCycleCount += 1;
+        return;
+      }
+      this.moveSelection(1);
       return;
     }
     if (!this.isOpen()) {
@@ -378,6 +429,9 @@ class TabSwitcherUI {
     this.focusVisible = false;
     this.focusSyncAttempts = 0;
     this.hasOpenedAnimation = false;
+    this.releaseCommitModifierKeys = [];
+    this.pendingCycleCount = 0;
+    this.pendingReleaseCommit = false;
 
     if (overlay) overlay.classList.remove("open");
     if (overlay) overlay.classList.add("closing");
@@ -398,7 +452,35 @@ class TabSwitcherUI {
       this.layoutMode = layoutMode === "vertical" ? "vertical" : "horizontal";
       this.appearanceMode = appearanceMode === "light" || appearanceMode === "dark" ? appearanceMode : "system";
       this.renderModel();
+      if (this.pendingCycleCount > 0) {
+        const cycles = this.pendingCycleCount;
+        this.pendingCycleCount = 0;
+        for (let i = 0; i < cycles; i++) this.moveSelection(1);
+      }
+      if (this.pendingReleaseCommit) {
+        this.pendingReleaseCommit = false;
+        this.activateSelected();
+      }
     }
+  }
+
+  configureReleaseCommit(shortcut) {
+    const keys = parseShortcutModifierKeys(shortcut);
+    if (!keys.length && !this.releaseCommitModifierKeys.length) {
+      this.releaseCommitModifierKeys = getDefaultReleaseCommitModifierKeys();
+      return;
+    }
+    if (!keys.length) return;
+    this.releaseCommitModifierKeys = keys;
+  }
+
+  wasCommitModifierRecentlyReleased() {
+    if (!this.releaseCommitModifierKeys.length) return false;
+    const now = Date.now();
+    return this.releaseCommitModifierKeys.some((key) => {
+      const last = this.lastModifierKeyUpAtByKey.get(key) || 0;
+      return now - last <= this.recentReleaseWindowMs;
+    });
   }
 
   getResolvedTheme() {
@@ -578,6 +660,11 @@ class TabSwitcherUI {
     this.destroy();
   }
 
+  cancel() {
+    this.pendingReleaseCommit = false;
+    this.destroy();
+  }
+
   shouldInterceptKeydown(e) {
     if (!this.isOpen()) return false;
     if (!e || typeof e !== "object") return false;
@@ -601,7 +688,7 @@ class TabSwitcherUI {
     }
 
     if (isEsc) {
-      this.destroy();
+      this.cancel();
       return;
     }
 
@@ -624,6 +711,25 @@ class TabSwitcherUI {
       this.moveSelection(1);
     }
   }
+
+  onKeyUp(e) {
+    if (isModifierKey(e.key)) {
+      this.lastModifierKeyUpAtByKey.set(e.key, Date.now());
+    }
+
+    if (!this.isOpen() && !this.isOpening) return;
+    if (!this.releaseCommitModifierKeys.includes(e.key)) return;
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    if (!this.items.length) {
+      this.pendingReleaseCommit = true;
+      return;
+    }
+
+    this.activateSelected();
+  }
 }
 
 const ui = new TabSwitcherUI();
@@ -631,6 +737,6 @@ const ui = new TabSwitcherUI();
 chrome.runtime.onMessage.addListener((message) => {
   if (!message || typeof message !== "object") return;
   if (message.type === "TOGGLE_SWITCHER") {
-    ui.openOrCycleNext();
+    ui.openOrCycleNext({ shortcut: message.shortcut });
   }
 });

@@ -73,6 +73,15 @@ async function getAppearanceMode() {
   return next;
 }
 
+async function getCommandShortcut(commandName) {
+  try {
+    const commands = await chrome.commands.getAll();
+    return commands.find((command) => command.name === commandName)?.shortcut || "";
+  } catch {
+    return "";
+  }
+}
+
 async function getMruByWindow() {
   const { mruByWindow } = await getStorage([STORAGE_KEYS.mruByWindow]);
   return typeof mruByWindow === "object" && mruByWindow ? mruByWindow : {};
@@ -340,9 +349,10 @@ async function findFallbackInjectableTabId(windowId, currentTabId) {
   return null;
 }
 
-async function showSwitcherForActiveTab() {
+async function showSwitcherForActiveTab(commandName = "toggle_switcher") {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id) return;
+  const shortcut = await getCommandShortcut(commandName);
 
   const activeUrl = typeof tab.url === "string" ? tab.url : "";
   let targetTabId = tab.id;
@@ -366,14 +376,14 @@ async function showSwitcherForActiveTab() {
   }
 
   try {
-    await sendToTab(targetTabId, { type: "TOGGLE_SWITCHER" });
+    await sendToTab(targetTabId, { type: "TOGGLE_SWITCHER", shortcut });
   } catch (e) {
     const msg = e?.message || String(e);
     if (msg.includes("Receiving end does not exist")) {
       const injected = await ensureContentScriptInjected(targetTabId);
       if (injected) {
         try {
-          await sendToTab(targetTabId, { type: "TOGGLE_SWITCHER" });
+          await sendToTab(targetTabId, { type: "TOGGLE_SWITCHER", shortcut });
           return;
         } catch (e2) {
           e = e2;
@@ -394,7 +404,7 @@ async function showSwitcherForActiveTab() {
 
 chrome.commands.onCommand.addListener(async (command) => {
   if (command === "toggle_switcher") {
-    await showSwitcherForActiveTab();
+    await showSwitcherForActiveTab(command);
   }
 });
 
