@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TabFlip · 动效调试</title>
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="/lab.css">
+<header><img src="/logo.png" width="32"><strong>TabFlip</strong><span>动效调试</span>
+<div class="spacer"></div>
+<button id="layout">横向</button><button id="theme">浅色</button>
+<button id="reset">恢复原版</button><button id="save">保存参数</button></header>
+<main id="stage" tabindex="-1"><div id="empty">按住 Control + A 呼出切换器</div></main>
+<nav><div id="status" role="status">0.2.0 原版</div>
+<div class="actions"><button id="replay">↻　重播</button><button id="burst">连续切换</button><button id="loop">循环播放</button></div>
+<div class="hint">← → 选择　↵ 确认　Esc 取消</div></nav>
+<section id="controls"></section>
+<script type="module" src="/lab.js"></script>
+</html>

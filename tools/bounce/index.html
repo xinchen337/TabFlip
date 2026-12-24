@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TabFlip · 回弹调试</title>
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="/lab.css">
+<style>
+#back{position:absolute;inset:0;width:100%;height:100%}
+#empty{position:relative;background:var(--bg);padding:8px 14px;border-radius:8px}
+header select{flex:none;font-size:14px;padding:7px 12px}
+header{flex-wrap:wrap}
+button,select{font-size:13px}
+main{min-height:330px}
+@media(max-width:940px){section{grid-template-columns:repeat(auto-fit,minmax(265px,1fr));gap:20px}.actions{flex-wrap:wrap}main{position:sticky;top:0;z-index:2;flex:none;height:40vh}}
+section{grid-template-columns:1fr 1fr} @media(max-width:760px){section{grid-template-columns:1fr}} </style>
+<header><img src="/logo.png" width="32"><strong>TabFlip</strong><span>回弹调试</span>
+<div class="spacer"></div>
+<select id="scene" aria-label="背景"><option>山海</option><option>杂志</option><option>夜色</option><option>网格</option></select>
+<button id="upload">本地图片</button><input type="file" accept="image/*" hidden id="file">
+<button id="layout">横向</button><button id="theme">浅色</button>
+<button id="reset">恢复当前回弹</button><button id="save">保存回弹</button></header>
+<main id="stage" tabindex="-1"><canvas id="back"></canvas><div id="empty">按住 Control + A 呼出切换器</div></main>
+<nav><div id="status" role="status">0.2.0 · 当前回弹</div>
+<div class="actions"><button id="replay">↻　重播</button><button id="burst">连续切换</button><button id="loop">循环播放</button></div>
+<div class="hint">⌃ A 呼出　← → 选择　Esc 取消</div></nav>
+<section id="controls"></section>
+<script type="module" src="/lab.js"></script>
+</html>

@@ -1,0 +1,16 @@
+{
+  "enter": 240,
+  "exit": 240,
+  "move": 180,
+  "fade": 120,
+  "fast": 180,
+  "threshold": 150,
+  "delay": 120,
+  "startY": 6,
+  "endY": 6,
+  "startScale": 98,
+  "endScale": 98,
+  "inCurve": "snappy",
+  "outCurve": "smooth",
+  "moveCurve": "snappy"
+}
