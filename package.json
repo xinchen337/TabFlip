@@ -1,8 +1,13 @@
 {
-  "name": "arc-tab-switcher-extension",
+  "name": "tabflip",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "devDependencies": {
-    "fuse.js": "^7.0.0"
+  "scripts": {
+    "test": "node --test",
+    "build": "npm test && python3 tools/package.py",
+    "motion": "node tools/motion/server.mjs",
+    "glass": "node tools/glass/server.mjs",
+    "bounce": "node tools/bounce/server.mjs"
   }
 }
