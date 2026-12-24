@@ -70,6 +70,8 @@ function buildStyles() {
     .overlay.open, .overlay.closing { pointer-events: auto; }
     .panel {
       width: fit-content;
+      padding: 16px;
+      min-width: 0;
       max-width: calc(100vw - 48px);
       border-radius: 22px;
       overflow: hidden;
@@ -80,7 +82,20 @@ function buildStyles() {
       will-change: transform, opacity;
       transform: translateY(6px) scale(0.98);
       opacity: 0;
-      transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 240ms cubic-bezier(0.16, 1, 0.3, 1);
+      transition: transform 240ms cubic-bezier(0.2, 1.35, 0.4, 1), opacity 240ms cubic-bezier(0.2, 1.35, 0.4, 1);
+    }
+    .panel.material {
+      position:relative;
+      background:transparent;
+      backdrop-filter:url(#tabflip-lens);
+      box-shadow:0 16px 44px #101b3229,0 2px 7px #0811271a,0 0 0 1px #0b152320;
+    }
+    .material canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+    .light .material { --url-color:#41444b; --title-color:#101216; --card-bg-selected:rgb(17 22 30 / ${GLASS.selection}%) }
+    .dark .material { --url-color:#d8dce4; --card-bg-selected:rgb(255 255 255 / ${GLASS.selection}%) }
+    @media(prefers-reduced-transparency:reduce),(forced-colors:active){
+      .panel.material { backdrop-filter:none; background:Canvas; --title-color:CanvasText; --url-color:CanvasText }
+      .material canvas { display:none }
     }
     .overlay.vertical .panel {
       width: min(606px, calc(100vw - 48px));
@@ -90,13 +105,17 @@ function buildStyles() {
       opacity: 1;
     }
     .overlay.closing .panel {
+      transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
       transform: translateY(6px) scale(0.98);
       opacity: 0;
     }
     .strip {
       display: flex;
       gap: 10px;
-      padding: 16px;
+      overflow: auto;
+      scrollbar-width: none;
+      overscroll-behavior: contain;
+      direction: ltr;
       align-items: stretch;
       flex-wrap: nowrap;
       position: relative;
@@ -116,10 +135,12 @@ function buildStyles() {
       width: 0px;
       height: 0px;
       opacity: 0;
-      transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), opacity 120ms cubic-bezier(0.16, 1, 0.3, 1);
+      transition: transform 180ms cubic-bezier(0.2, 1, 0.4, 1), opacity 120ms cubic-bezier(0.2, 1, 0.4, 1);
     }
     .card {
-      width: 206px;
+      flex: none;
+      min-width: 0;
+      width: var(--card-width, 206px);
       border-radius: 12px;
       padding: 10px;
       display: flex;
@@ -139,8 +160,8 @@ function buildStyles() {
       align-items: stretch;
     }
     .shot {
-      width: 186px;
-      height: 122px;
+      width: 100%;
+      aspect-ratio: 186 / 122;
       border-radius: 6px;
       background: var(--shot-bg);
       box-shadow: var(--shot-shadow);
@@ -161,8 +182,12 @@ function buildStyles() {
     .shotPlaceholder {
       width: 100%;
       height: 100%;
-      background: #FFFFFF;
+      display: grid;
+      place-items: center;
+      background: var(--shot-bg);
     }
+    .dark .shot:has(.shotPlaceholder), .dark .shotPlaceholder { background: #303236; }
+    .shot .shotPlaceholder img { width: 24px; height: 24px; border-radius: 4px; }
     .footer {
       display: flex;
       align-items: center;
@@ -264,6 +289,8 @@ function parseShortcutModifierKeys(shortcut) {
     shift: "Shift"
   };
   const tokens = shortcut
+    .replaceAll("⌃", "Control+").replaceAll("⌘", "Command+")
+    .replaceAll("⌥", "Alt+").replaceAll("⇧", "Shift+")
     .split("+")
     .map((token) => token.trim().toLowerCase())
     .filter(Boolean);
@@ -301,6 +328,121 @@ async function waitForMountNode() {
   return document.documentElement || document.body || null;
 }
 
+// Same optical profile as the material lab. Use the live browser backdrop as
+// the source, so scrolling and video do not need extra tab captures.
+const GLASS = Object.freeze({
+  bend: 6, rim: 5, blur: 20, shine: 54, angle: 260, follow: 15,
+  tint: 6, adapt: 20, selection: 30
+});
+
+function installGlass(panel, overlay) {
+  const ns = "http://www.w3.org/2000/svg";
+  const make = (parent, name, attrs) => {
+    const node = document.createElementNS(ns, name);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    parent.appendChild(node);
+    return node;
+  };
+  const dark = overlay.classList.contains("dark");
+  const svg = make(overlay, "svg", { width: 0, height: 0, style: "position:absolute" });
+  const filter = make(svg, "filter", {
+    id: "tabflip-lens", x: 0, y: 0, width: "100%", height: "100%", "color-interpolation-filters": "sRGB"
+  });
+  const map = make(filter, "feImage", { preserveAspectRatio: "none", result: "map" });
+  make(filter, "feDisplacementMap", {
+    in: "SourceGraphic", in2: "map", scale: 2 * GLASS.bend,
+    xChannelSelector: "R", yChannelSelector: "G", result: "sharp"
+  });
+  make(filter, "feGaussianBlur", { in: "sharp", stdDeviation: GLASS.blur, edgeMode: "duplicate", result: "blurred" });
+  // Chrome clips the blur input at the panel bounds. Normalize edge opacity.
+  const normalize = make(filter, "feComponentTransfer", { in: "blurred", result: "soft" });
+  make(normalize, "feFuncA", { type: "linear", slope: 0, intercept: 1 });
+  // Derive a per-pixel tint from the luminance of the blurred page.
+  const tint = GLASS.tint / 100;
+  const gain = (1 - tint) * GLASS.adapt / 100 * 0.94;
+  const weights = [0.2126, 0.7152, 0.0722].map(v => v * gain * (dark ? 1 : -1));
+  const surface = dark ? [0.055, 0.065, 0.083] : [0.99, 0.995, 1];
+  make(filter, "feColorMatrix", { in: "soft", result: "tint",
+    values: [...surface.flatMap(v => [0, 0, 0, 0, v]), ...weights, 0, tint + (dark ? 0 : gain)].join(" ") });
+  make(filter, "feComposite", { in: "tint", in2: "soft", operator: "over", result: "base" });
+  make(filter, "feColorMatrix", { in: "map", result: "rim",
+    values: "0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0" });
+  make(filter, "feComposite", { in: "sharp", in2: "rim", operator: "in", result: "detail" });
+  make(filter, "feComposite", { in: "detail", in2: "base", operator: "over" });
+
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  const sheen = document.createElement("canvas");
+  const light = sheen.getContext("2d");
+  if (!context || !light) return;
+  panel.prepend(sheen);
+  let pixels, edges, frame, angle = GLASS.angle * Math.PI / 180;
+  function illuminate() {
+    frame = 0;
+    const x = Math.cos(angle), y = Math.sin(angle);
+    for (const e of edges) {
+      const d = e.nx*x + e.ny*y;
+      const spec = e.spec * (0.16 + 0.84 * Math.abs(d)**3);
+      const a = spec + e.glow*d;
+      pixels.data[e.i] = pixels.data[e.i+1] = pixels.data[e.i+2] = a < 0 ? 0 : 255;
+      pixels.data[e.i+3] = 255 * Math.abs(a);
+    }
+    light.putImageData(pixels, 0, 0);
+  }
+  function resize() {
+    const w = panel.offsetWidth, h = panel.offsetHeight;
+    if (!w || !h || (canvas.width === w && canvas.height === h && edges)) return;
+    canvas.width = sheen.width = w;
+    canvas.height = sheen.height = h;
+    pixels = light.createImageData(w, h);
+    edges = [];
+    // Red/green encode the inward normal, blue controls edge clarity.
+    context.fillStyle = "rgb(128,128,0)";
+    context.fillRect(0, 0, w, h);
+    const field = context.getImageData(0, 0, w, h);
+    const r = 22;
+    for (let y=0; y<h; y++) {
+      for (let x=0; x<w; x++) {
+        if (y>=r && y<h-r && x===r) x=w-r;
+        const px=x+0.5-w/2, py=y+0.5-h/2;
+        const a=Math.abs(px)-w/2+r, b=Math.abs(py)-h/2+r;
+        const len=Math.hypot(Math.max(a,0),Math.max(b,0));
+        const depth=r-len-Math.min(Math.max(a,b),0);
+        if (depth>GLASS.rim || depth<0) continue;
+        const nx=Math.sign(px)*(len ? Math.max(a,0)/len : Number(a>b));
+        const ny=Math.sign(py)*(len ? Math.max(b,0)/len : Number(b>=a));
+        const t=1-depth/GLASS.rim, shift=1-Math.sqrt(1-t*t);
+        const i=4*(y*w+x), mix=Math.max(0,Math.min(1,(t-0.12)/0.86));
+        field.data[i]=127.5*(1-nx*shift);
+        field.data[i+1]=127.5*(1-ny*shift);
+        field.data[i+2]=255*0.86*mix*mix*(3-2*mix);
+        edges.push({ i,nx,ny, spec:GLASS.shine/100*(1.9*Math.exp(-depth*1.5)+0.38*t**4),
+          glow:GLASS.shine/100*0.14*t*t });
+      }
+    }
+    context.putImageData(field, 0, 0);
+    map.setAttribute("href", canvas.toDataURL());
+    illuminate();
+  }
+  resize();
+  panel.classList.add("material");
+  const observer = new ResizeObserver(resize);
+  observer.observe(panel);
+  overlay.addEventListener("pointermove", e => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const base = GLASS.angle * Math.PI / 180;
+    const bounds = overlay.getBoundingClientRect();
+    const x = 2*(e.clientX-bounds.left)/bounds.width-1;
+    const y = 2*(e.clientY-bounds.top)/bounds.height-1;
+    angle = base + GLASS.follow/100*(x*Math.sin(base)-y*Math.cos(base));
+    if (!frame) frame = requestAnimationFrame(illuminate);
+  });
+  return () => {
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+  };
+}
+
 class TabSwitcherUI {
   constructor() {
     this.root = null;
@@ -311,12 +453,13 @@ class TabSwitcherUI {
     this.cardEls = [];
     this.items = [];
     this.selectedIndex = 0;
-    this.isOpening = false;
-    this.openedAtMs = 0;
+
     this.boundOnKeyDown = this.onKeyDown.bind(this);
     this.boundOnKeyUp = this.onKeyUp.bind(this);
-    this.boundOnMessage = this.onMessage.bind(this);
-    this.isClosing = false;
+    window.addEventListener("keydown", e => {
+      if (isModifierKey(e.key)) this.lastModifierKeyUpAtByKey.delete(e.key);
+    }, true);
+
     this.focusVisible = false;
     this.focusSyncAttempts = 0;
     this.hasOpenedAnimation = false;
@@ -327,46 +470,64 @@ class TabSwitcherUI {
     this.pendingReleaseCommit = false;
     this.lastModifierKeyUpAtByKey = new Map();
     this.recentReleaseWindowMs = 700;
+    const leave = () => {
+      this.lastModifierKeyUpAtByKey.clear();
+      this.destroy(true);
+    };
+    window.addEventListener("blur", leave);
+    window.addEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) leave();
+    });
 
     window.addEventListener("keyup", this.boundOnKeyUp, true);
   }
 
   isOpen() {
-    return Boolean(this.root);
+    return Boolean(this.session);
   }
 
   async openOrCycleNext({ shortcut } = {}) {
-    if (this.isOpening) return;
-    this.configureReleaseCommit(shortcut);
-    if (this.wasCommitModifierRecentlyReleased()) {
-      this.pendingReleaseCommit = true;
-    }
     if (this.isOpen()) {
-      if (!this.items.length) {
-        this.pendingCycleCount += 1;
-        return;
-      }
       this.moveSelection(1);
       return;
     }
-    if (!this.isOpen()) {
-      this.isOpening = true;
-      await this.create();
-      this.openedAtMs = Date.now();
-      this.isOpening = false;
-      chrome.runtime.sendMessage({ type: "OPEN_SWITCHER" });
-      return;
-    }
+    this.configureReleaseCommit(shortcut);
+    this.pendingReleaseCommit = this.wasCommitModifierRecentlyReleased();
+    const session = this.session = { show: false };
+    window.addEventListener("keydown", this.boundOnKeyDown, true);
+    // Only defer painting. A quick release can commit as soon as ordering is known.
+    session.timer = setTimeout(() => this.reveal(session), 120);
+    const model = await chrome.runtime.sendMessage({ type: "OPEN_SWITCHER" }).catch(() => null);
+    if (this.session !== session) return;
+    if (!model?.items?.length) return this.destroy();
+    this.applyModel(model);
   }
 
-  async create() {
+  async reveal(session) {
+    if (this.session !== session) return;
+    session.show = true;
+    if (!this.items.length || session.mounting) return;
+    session.mounting = true;
+    const mountNode = await waitForMountNode();
+    if (this.session !== session) return;
+    if (!mountNode || document.hidden) return this.destroy();
+    session.port = chrome.runtime.connect({ name: "switcher" });
+    session.port.onDisconnect.addListener(() => {
+      if (this.session === session) this.destroy(true);
+    });
+    session.port.onMessage.addListener(({ tabId }) => {
+      if (this.session === session && this.items[this.selectedIndex]?.id === tabId) this.cancel();
+    });
+    session.focus = document.activeElement;
+    while (session.focus?.shadowRoot?.activeElement) session.focus = session.focus.shadowRoot.activeElement;
     const root = document.createElement("div");
     root.id = ROOT_ID;
     root.style.position = "fixed";
     root.style.inset = "0";
     root.style.zIndex = "2147483647";
 
-    const shadow = root.attachShadow({ mode: "open" });
+    const shadow = root.attachShadow({ mode: "closed" });
     const style = document.createElement("style");
     style.textContent = buildStyles();
 
@@ -385,33 +546,58 @@ class TabSwitcherUI {
     overlay.appendChild(panel);
     shadow.appendChild(style);
     shadow.appendChild(overlay);
-    const mountNode = await waitForMountNode();
-    if (!mountNode) return;
     mountNode.appendChild(root);
-
     this.root = root;
     this.shadow = shadow;
     this.overlayEl = overlay;
     this.listEl = list;
-    this.isOpening = false;
-    this.openedAtMs = Date.now();
-    this.isClosing = false;
     this.hasOpenedAnimation = false;
 
     overlay.addEventListener("mousedown", (e) => {
       if (e.target === overlay) this.destroy();
     });
 
-    window.addEventListener("keydown", this.boundOnKeyDown, true);
-    chrome.runtime.onMessage.addListener(this.boundOnMessage);
+    overlay.addEventListener("pointerenter", e => {
+      session.pointer = [e.clientX, e.clientY];
+    });
+    overlay.addEventListener("pointermove", e => {
+      const point = [e.clientX, e.clientY];
+      session.anchor ??= session.pointer || point;
+      session.pointer = point;
+      if (!session.mouse && Math.hypot(point[0] - session.anchor[0], point[1] - session.anchor[1]) < 4) return;
+      session.mouse = true;
+      const index = this.cardEls.indexOf(e.target.closest(".card"));
+      if (index >= 0 && index !== this.selectedIndex) this.setSelectedIndex(index, false);
+    });
+    session.resize = () => {
+      this.layoutCards();
+      this.updateFocusIndicator(true);
+    };
+    window.addEventListener("resize", session.resize);
+    this.layoutCards();
+    this.renderModel();
+    try {
+      session.disposeGlass = installGlass(panel, overlay);
+    } catch {
+      // Keep the original backdrop when the browser restricts canvas access.
+      panel.classList.remove("material");
+      panel.querySelector("canvas")?.remove();
+    }
+    this.previewRequest = this.items;
+    void this.loadPreviews(this.items);
   }
 
-  destroy() {
-    if (!this.isOpen()) return;
-    if (this.isClosing) return;
-    this.isClosing = true;
+  destroy(immediate = false) {
+    const session = this.session;
+    if (!session) return;
+    this.session = null;
+    clearTimeout(session.timer);
+    session.disposeGlass?.();
+    session.refreshOnClose?.();
+    if (session.resize) window.removeEventListener("resize", session.resize);
+    session.port?.disconnect();
     window.removeEventListener("keydown", this.boundOnKeyDown, true);
-    chrome.runtime.onMessage.removeListener(this.boundOnMessage);
+    this.previewRequest = null;
 
     const root = this.root;
     const overlay = this.overlayEl;
@@ -424,8 +610,7 @@ class TabSwitcherUI {
     this.cardEls = [];
     this.items = [];
     this.selectedIndex = 0;
-    this.isOpening = false;
-    this.openedAtMs = 0;
+
     this.focusVisible = false;
     this.focusSyncAttempts = 0;
     this.hasOpenedAnimation = false;
@@ -433,7 +618,14 @@ class TabSwitcherUI {
     this.pendingCycleCount = 0;
     this.pendingReleaseCommit = false;
 
-    if (overlay) overlay.classList.remove("open");
+    if (!root) return;
+    if (document.activeElement === root && session.focus?.isConnected) {
+      session.focus.focus({ preventScroll: true });
+    }
+    root.inert = true;
+    root.style.pointerEvents = "none";
+    if (immediate || !overlay.classList.contains("open")) return root.remove();
+    overlay.classList.remove("open");
     if (overlay) overlay.classList.add("closing");
 
     setTimeout(() => {
@@ -443,25 +635,39 @@ class TabSwitcherUI {
     }, 260);
   }
 
-  onMessage(message) {
-    if (!message || typeof message !== "object") return;
-    if (message.type === "RENDER_MODEL") {
-      const { items, selectedIndex, layoutMode, appearanceMode } = message;
-      this.items = Array.isArray(items) ? items : [];
-      this.selectedIndex = clamp(Number(selectedIndex) || 0, 0, Math.max(0, this.items.length - 1));
-      this.layoutMode = layoutMode === "vertical" ? "vertical" : "horizontal";
-      this.appearanceMode = appearanceMode === "light" || appearanceMode === "dark" ? appearanceMode : "system";
-      this.renderModel();
-      if (this.pendingCycleCount > 0) {
-        const cycles = this.pendingCycleCount;
-        this.pendingCycleCount = 0;
-        for (let i = 0; i < cycles; i++) this.moveSelection(1);
+  applyModel({ items, selectedIndex, layoutMode, appearanceMode }) {
+    this.items = items;
+    this.selectedIndex = ((selectedIndex + this.pendingCycleCount) % items.length + items.length) % items.length;
+    this.pendingCycleCount = 0;
+    this.layoutMode = layoutMode === "vertical" ? "vertical" : "horizontal";
+    this.appearanceMode = appearanceMode === "light" || appearanceMode === "dark" ? appearanceMode : "system";
+    if (this.pendingReleaseCommit) return this.activateSelected();
+    if (this.session.show) void this.reveal(this.session);
+  }
+
+  async loadPreviews(items, fresh = false) {
+    const ids = fresh ? [items[0].id] : items.map(t => t.id);
+    const result = await chrome.runtime.sendMessage({ type: "GET_PREVIEWS", ids, fresh }).catch(() => null);
+    if (!result || this.previewRequest !== items) return;
+    this.showPreviews(result.shots, fresh);
+    if (result.pending) await this.loadPreviews(items, true);
+  }
+
+  showPreviews(shots, fresh = false) {
+    this.cardEls.forEach((card, i) => {
+      if (fresh && i !== 0) return;
+      const src = shots[this.items[i].id];
+      const preview = document.createElement(src ? "img" : "div");
+      if (src) {
+        preview.alt = "";
+        preview.decoding = "async";
+        preview.src = src;
+      } else {
+        preview.className = "shotPlaceholder";
+        preview.appendChild(card.querySelector(".favicon img").cloneNode());
       }
-      if (this.pendingReleaseCommit) {
-        this.pendingReleaseCommit = false;
-        this.activateSelected();
-      }
-    }
+      card.querySelector(".shot").replaceChildren(preview);
+    });
   }
 
   configureReleaseCommit(shortcut) {
@@ -518,18 +724,9 @@ class TabSwitcherUI {
 
       const shot = document.createElement("div");
       shot.className = "shot";
-      if (item.screenshotDataUrl) {
-        const shotImg = document.createElement("img");
-        shotImg.alt = "";
-        shotImg.decoding = "async";
-        shotImg.loading = "lazy";
-        shotImg.src = item.screenshotDataUrl;
-        shot.appendChild(shotImg);
-      } else {
-        const ph = document.createElement("div");
-        ph.className = "shotPlaceholder";
-        shot.appendChild(ph);
-      }
+      const placeholder = document.createElement("div");
+      placeholder.className = "shotPlaceholder";
+      shot.appendChild(placeholder);
 
       const faviconWrap = document.createElement("div");
       faviconWrap.className = "favicon";
@@ -546,6 +743,7 @@ class TabSwitcherUI {
         if (faviconImg.src !== fallback) faviconImg.src = fallback;
       });
       faviconWrap.appendChild(faviconImg);
+      placeholder.appendChild(faviconImg.cloneNode());
 
       const title = document.createElement("div");
       title.className = "title";
@@ -574,15 +772,12 @@ class TabSwitcherUI {
         card.appendChild(footer);
       }
 
-      card.addEventListener("pointerenter", () => {
-        if (this.selectedIndex !== i) {
-          this.setSelectedIndex(i, false);
-        }
-      });
       card.addEventListener("mousedown", (e) => {
         e.preventDefault();
       });
       card.addEventListener("click", () => {
+        if (this.cardEls[i] !== card) return;
+        this.selectedIndex = i;
         this.activateSelected();
       });
 
@@ -591,8 +786,10 @@ class TabSwitcherUI {
     }
 
     this.updateSelection(true, true);
+    const overlay = this.overlayEl;
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
+        if (this.overlayEl !== overlay) return;
         if (this.overlayEl && !this.hasOpenedAnimation) {
           this.hasOpenedAnimation = true;
           this.overlayEl.classList.add("open");
@@ -622,6 +819,25 @@ class TabSwitcherUI {
     if (shouldFocus && card) card.focus({ preventScroll: true });
   }
 
+  layoutCards() {
+    const list = this.listEl;
+    // Keep the 24px outside margin and 16px panel padding on each side.
+    const available = window.innerWidth - 80;
+    if (this.layoutMode === "vertical") {
+      const rows = Math.max(1, Math.floor((window.innerHeight - 70) / 94));
+      list.style.maxHeight = (rows * 94 - 10) + "px";
+      return;
+    }
+    const count = this.items.length;
+    const capacity = Math.max(1, Math.floor((available + 10) / 154));
+    const visible = capacity >= count ? count : Math.min(capacity, 3);
+    const gaps = (visible - 1) * 10;
+    const byHeight = 20 + Math.floor((window.innerHeight - 134) * 186 / 122);
+    const width = Math.max(96, Math.min(206, byHeight, Math.floor((available - gaps) / visible)));
+    list.style.setProperty("--card-width", width + "px");
+    list.style.width = (width * visible + gaps) + "px";
+  }
+
   updateFocusIndicator(immediate) {
     if (!this.listEl || !this.focusEl) return;
     const card = this.cardEls[this.selectedIndex];
@@ -640,6 +856,11 @@ class TabSwitcherUI {
     }
     const left = card.offsetLeft;
     const top = card.offsetTop;
+    const list = this.listEl;
+    if (left < list.scrollLeft) list.scrollLeft = left;
+    else if (left + w > list.scrollLeft + list.clientWidth) list.scrollLeft = left + w - list.clientWidth;
+    if (top < list.scrollTop) list.scrollTop = top;
+    else if (top + h > list.scrollTop + list.clientHeight) list.scrollTop = top + h - list.clientHeight;
     this.focusEl.style.width = `${w}px`;
     this.focusEl.style.height = `${h}px`;
     this.focusEl.style.transform = `translate(${left}px, ${top}px)`;
@@ -648,7 +869,13 @@ class TabSwitcherUI {
   }
 
   moveSelection(delta) {
-    if (!this.items.length) return;
+    this.session.mouse = false;
+    this.session.anchor = this.session.pointer;
+    void this.reveal(this.session);
+    if (!this.items.length) {
+      this.pendingCycleCount += delta;
+      return;
+    }
     const next = (this.selectedIndex + delta + this.items.length) % this.items.length;
     this.setSelectedIndex(next, true);
   }
@@ -656,7 +883,7 @@ class TabSwitcherUI {
   activateSelected() {
     const item = this.items[this.selectedIndex];
     if (!item) return;
-    chrome.runtime.sendMessage({ type: "ACTIVATE_TAB", tabId: item.id });
+    chrome.runtime.sendMessage({ type: "ACTIVATE_TAB", tabId: item.id }).catch(() => {});
     this.destroy();
   }
 
@@ -682,6 +909,10 @@ class TabSwitcherUI {
     const isCmdP = (e.key === "p" || e.key === "P") && (e.metaKey || e.ctrlKey);
     const isTab = e.key === "Tab";
 
+    if (!isEsc && !isEnter && !this.releaseCommitModifierKeys.some(key => e.getModifierState(key))) {
+      this.cancel();
+      return;
+    }
     if (isLeft || isRight || isEnter || isEsc || isCmdN || isCmdP || isTab) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -693,6 +924,10 @@ class TabSwitcherUI {
     }
 
     if (isEnter) {
+      if (!this.items.length) {
+        this.pendingReleaseCommit = true;
+        return;
+      }
       this.activateSelected();
       return;
     }
@@ -717,7 +952,7 @@ class TabSwitcherUI {
       this.lastModifierKeyUpAtByKey.set(e.key, Date.now());
     }
 
-    if (!this.isOpen() && !this.isOpening) return;
+    if (!this.isOpen()) return;
     if (!this.releaseCommitModifierKeys.includes(e.key)) return;
 
     e.preventDefault();
@@ -734,8 +969,61 @@ class TabSwitcherUI {
 
 const ui = new TabSwitcherUI();
 
-chrome.runtime.onMessage.addListener((message) => {
+// Ignore changes inside the isolated panel, including its closing animation.
+function canCapture() {
+  return !document.hidden && !document.getElementById(ROOT_ID);
+}
+
+function watchPageChanges() {
+  let timer;
+  function changed() {
+    clearTimeout(timer);
+    timer = setTimeout(function refresh() {
+      if (document.hidden || !chrome.runtime?.id) return;
+      if (ui.isOpen()) {
+        ui.session.refreshOnClose = changed;
+        return;
+      }
+      if (canCapture()) {
+        chrome.runtime.sendMessage({ type: "PAGE_SETTLED" }).catch(() => {});
+      }
+    }, 600);
+  }
+  const observer = new MutationObserver(records => {
+    if (records.some(r => r.type !== "characterData" || r.target.length > 24)) changed();
+  });
+  function observe() {
+    observer.disconnect();
+    clearTimeout(timer);
+    if (document.hidden || !document.body) return;
+    observer.observe(document.body, {
+      subtree: true, childList: true, characterData: true,
+      attributes: true, attributeFilter: ["src", "hidden", "open"]
+    });
+  }
+  document.addEventListener("visibilitychange", observe);
+  document.addEventListener("scroll", changed, { capture: true, passive: true });
+  window.addEventListener("resize", changed);
+  document.addEventListener("load", e => {
+    if (e.target instanceof HTMLImageElement) changed();
+  }, true);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", observe, { once: true });
+  else observe();
+}
+
+if (location.protocol === "https:" || location.protocol === "http:") watchPageChanges();
+
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message?.type === "CAN_CAPTURE") {
+    respond(canCapture());
+    return;
+  }
   if (!message || typeof message !== "object") return;
+  if (message.type === "OPTIONS_SWITCHER" && location.protocol === "chrome-extension:") {
+    chrome.tabs.getCurrent().then(tab => {
+      if (tab?.id === message.target && tab.active) ui.openOrCycleNext(message);
+    });
+  }
   if (message.type === "TOGGLE_SWITCHER") {
     ui.openOrCycleNext({ shortcut: message.shortcut });
   }
