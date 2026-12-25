@@ -30,6 +30,6 @@ TabFlip 在当前 Chrome 窗口内按最近访问顺序切换标签页。默认�
 
 ## 隐私与许可
 
-TabFlip 自动生成当前标签页可见区域的缩略图，其中可能包含敏感信息。了解数据用途、保存时间和清理方式，请阅读[隐私政策（中文 / English）](https://xinchen337.github.io/tabflip-privacy/)。
+TabFlip 自动生成当前标签页可见区域的缩略图，其中可能包含敏感信息。了解数据用途、保存时间和清理方式，请阅读[隐私政策（中文 / English）](https://xinchen337.github.io/TabFlip/privacy/)。
 
 项目代码采用 [MIT 许可证](LICENSE)。随附的 Geist 字体遵循 [SIL Open Font License 1.1](assets/fonts/LICENSE.txt)。
